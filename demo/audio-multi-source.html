@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Audio multi-source demo — PR 2</title>
+  <style>
+    :root { font-family: monospace; background: #111; color: #ccc; }
+    body { max-width: 700px; margin: 0 auto; padding: 1.5em; }
+    h2 { color: #fff; }
+    section { border: 1px solid #333; border-radius: 6px; padding: 1em; margin: 1em 0; }
+    .pass { color: #0f0; }
+    .fail { color: #f00; }
+    .info { color: #888; }
+    button { margin: 0.25em; padding: 0.4em 0.8em; cursor: pointer; border: 1px solid #555; background: #222; color: #ccc; border-radius: 4px; }
+    button:hover { background: #333; }
+    canvas { display: block; border: 1px solid #333; border-radius: 4px; }
+    .vol { font-size: 0.85em; color: #aaa; }
+    pre { background: #1a1a1a; padding: 0.5em; border-radius: 4px; font-size: 0.85em; }
+  </style>
+</head>
+<body>
+  <h2>PR 2 — Multi-source input</h2>
+  <div id="results"></div>
+
+  <section>
+    <h3>1. Backward compat — new Audio() auto-starts mic</h3>
+    <canvas id="c1" width="300" height="50"></canvas>
+    <div class="vol" id="v1"></div>
+  </section>
+
+  <section>
+    <h3>2. source: null — no auto-start</h3>
+    <p>
+      <button id="startNull">a.start('microphone')</button>
+      <button id="stopNull">a.stop()</button>
+    </p>
+    <canvas id="c2" width="300" height="50"></canvas>
+    <div class="vol" id="v2"></div>
+  </section>
+
+  <section>
+    <h3>3. MediaStream — auto-start desde constructor</h3>
+    <p>
+      <button id="createOsc">new Audio({ source: oscillatorStream })</button>
+      <button id="stopOsc">a.stop()</button>
+    </p>
+    <canvas id="c3" width="300" height="50"></canvas>
+    <div class="vol" id="v3"></div>
+  </section>
+
+  <section>
+    <h3>4. URL — audio remoto</h3>
+    <p>
+      <button id="startUrl">a.start('https://upload.wikimedia.org/wikipedia/commons/b/b6/Heartbeat.wav')</button>
+      <button id="stopUrl">a.stop()</button>
+    </p>
+    <canvas id="c4" width="300" height="50"></canvas>
+    <div class="vol" id="v4"></div>
+  </section>
+
+  <script type="module">
+    import Audio from '../src/lib/audio.js'
+
+    const $ = (id) => document.getElementById(id)
+    const log = (msg, cls = 'info') => {
+      $('results').innerHTML += `<div class="test ${cls}">${msg}</div>`
+    }
+    const check = (cond, msg) => {
+      log(cond ? `✓ ${msg}` : `✗ ${msg}`, cond ? 'pass' : 'fail')
+      return cond
+    }
+
+    function loop(a, vid) {
+      setInterval(() => { a.tick(); $(vid).textContent = 'vol: ' + a.vol.toFixed(3) }, 50)
+    }
+
+    // ═══ 1. Backward compat ═══
+    const a1 = new Audio({ parentEl: $('c1') })
+    check(a1.source === 'microphone', '1: source = "' + a1.source + '"')
+    check(typeof a1.start === 'function', '1: a.start() exists')
+    check(typeof a1.stop === 'function', '1: a.stop() exists')
+    loop(a1, 'v1')
+
+    // ═══ 2. source: null ═══
+    const a2 = new Audio({ source: null, parentEl: $('c2') })
+    check(a2.context === null, '2: no context created')
+    check(a2.analyser === null, '2: no analyser created')
+
+    $('startNull').onclick = async () => {
+      log('2: calling a.start("microphone")...')
+      await a2.start('microphone')
+      check(a2.context !== null, '2: context alive after start()')
+    }
+    $('stopNull').onclick = async () => {
+      log('2: calling a.stop()...')
+      await a2.stop()
+      check(a2.context === null, '2: context null after stop()')
+      check(a2.analyser === null, '2: analyser disconnected')
+    }
+    loop(a2, 'v2')
+
+    // ═══ 3. MediaStream passed directly to constructor — auto-starts ═══
+    let a3, oscCtx3
+
+    $('createOsc').onclick = () => {
+      if (a3) { a3.stop(); oscCtx3?.close() }
+
+      oscCtx3 = new AudioContext()
+      const osc = oscCtx3.createOscillator()
+      osc.frequency.value = 440
+      osc.type = 'sine'
+      const dest = oscCtx3.createMediaStreamDestination()
+      osc.connect(dest)
+      osc.start()
+      const stream = dest.stream
+
+      // auto-start via constructor (source !== null)
+      a3 = new Audio({ source: stream, parentEl: $('c3') })
+      check(a3.source === stream, '3: source is MediaStream instance')
+      // context is created asynchronously, check after a tick
+      setTimeout(() => {
+        check(a3.context !== null, '3: auto-started — context alive')
+      }, 200)
+      loop(a3, 'v3')
+      log('3: Audio created with source=oscillatorStream → auto-started')
+    }
+    $('stopOsc').onclick = () => {
+      a3?.stop()
+      oscCtx3?.close()
+      log('3: stopped')
+    }
+
+    // ═══ 4. URL ═══
+    const a4 = new Audio({ source: null, parentEl: $('c4') })
+    $('startUrl').onclick = async () => {
+      log('4: loading audio from URL...')
+      await a4.start('https://upload.wikimedia.org/wikipedia/commons/b/b6/Heartbeat.wav')
+      check(a4.context !== null, '4: context created for URL source')
+    }
+    $('stopUrl').onclick = async () => {
+      await a4.stop()
+      log('4: stopped')
+    }
+    loop(a4, 'v4')
+
+    // ═══ Summary ═══
+    check(Audio.BARK_BANDS === 24, 'Audio.BARK_BANDS = 24')
+    check(Audio.BARK_EDGES.length === 25, 'Audio.BARK_EDGES has 25 edges')
+  </script>
+</body>
+</html>

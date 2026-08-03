@@ -18,7 +18,8 @@ class Audio {
     max = 15,
     scale = 10,
     isDrawing = false,
-    parentEl = document.body
+    parentEl = document.body,
+    source = 'microphone'
   } = {}) {
     this.vol = 0
     this.scale = scale
@@ -37,7 +38,7 @@ class Audio {
     }
 
     this.onBeat = () => {
-    //  console.log("beat")
+      //  console.log("beat")
     }
 
     this.canvas = document.createElement('canvas')
@@ -62,21 +63,87 @@ class Audio {
     this.linear = null
     this.specific = new Float32Array(Audio.BARK_BANDS)
 
-    if (window.navigator.mediaDevices) {
-      window.navigator.mediaDevices.getUserMedia({ video: false, audio: true })
-        .then((stream) => {
-          this.stream = stream
-          this.context = new AudioContext()
-          const audio_stream = this.context.createMediaStreamSource(stream)
-          this.analyser = this.context.createAnalyser()
-          this.analyser.fftSize = 2048
-          this.analyser.smoothingTimeConstant = 0 // keep custom smoothing implemented below
-          this.freqData = new Float32Array(this.analyser.frequencyBinCount)
-          this.linear = new Float32Array(this.analyser.frequencyBinCount)
-          audio_stream.connect(this.analyser)
-        })
-        .catch((err) => console.log('ERROR', err))
+    // Multi source input — microphone, MediaStream, HTMLAudioElement, or URL
+    this.context = null
+    this.source = source
+
+    if (source !== null) {
+      this.start(source).catch((err) => console.log('ERROR', err))
     }
+  }
+
+  async start(source) {
+    if (this.context) await this.stop()
+    this.context = new AudioContext()
+
+    const src = source ?? this.source ?? 'microphone'
+
+    if (src instanceof MediaStream) {
+      this._connectStream(src)
+    } else if (src instanceof HTMLAudioElement) {
+      this._connectElement(src)
+    } else if (this._isMic(src)) {
+      await this._connectMic(src)
+    } else if (typeof src === 'string') {
+      const audio = document.createElement('audio')
+      audio.src = src
+      audio.loop = true
+      this._connectElement(audio)
+      await audio.play()
+    }
+  }
+
+  async stop() {
+    this.analyser?.disconnect()
+    this.analyser = null
+    await this.context?.close()
+    this.context = null
+    this.stream?.getTracks().forEach(t => t.stop())
+    this.stream = null
+    this.vol = 0
+  }
+
+  _isMic(src) {
+    return typeof src === 'string'
+      && (['microphone', 'mic'].includes(src) || src.startsWith('microphone:'))
+  }
+
+  async _createMicConstraints(src) {
+    let constraints = { video: false, audio: true }
+    const idx = src.startsWith('microphone:') ? parseInt(src.split(':')[1], 10) || 0 : -1
+    if (idx >= 0) {
+      const devices = await navigator.mediaDevices.enumerateDevices()
+      const inputs = devices.filter(d => d.kind === 'audioinput')
+      const deviceId = inputs[idx]?.deviceId
+      if (deviceId) constraints = { audio: { deviceId: { exact: deviceId } } }
+    }
+    return constraints
+  }
+
+  async _connectMic(src) {
+    const constraints = await this._createMicConstraints(src)
+    const stream = await navigator.mediaDevices.getUserMedia(constraints)
+    this._connectStream(stream)
+  }
+
+  _connectStream(stream) {
+    this.stream = stream
+    const source = this.context.createMediaStreamSource(stream)
+    this._connectSource(source)
+  }
+
+  _connectElement(element) {
+    const source = this.context.createMediaElementSource(element)
+    this._connectSource(source)
+  }
+
+  _connectSource(source) {
+    this.analyser = this.context.createAnalyser()
+    this.analyser.fftSize = 2048
+    this.analyser.smoothingTimeConstant = 0 // keep custom smoothing implemented below
+    this.freqData = new Float32Array(this.analyser.frequencyBinCount)
+    this.linear = new Float32Array(this.analyser.frequencyBinCount)
+    source.connect(this.analyser)
   }
 
   detectBeat (level) {
@@ -186,7 +253,7 @@ class Audio {
     this.bins.forEach((bin, index) => {
       window['a' + index] = (scale = 1, offset = 0) => () => (a.fft[index] * scale + offset)
     })
-  //  console.log(this.settings)
+    //  console.log(this.settings)
   }
 
   setScale(scale){
@@ -216,25 +283,25 @@ class Audio {
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height)
     var spacing = this.canvas.width / this.bins.length
     var scale = this.canvas.height / (this.max * 2)
-  //  console.log(this.bins)
+    //  console.log(this.bins)
     this.bins.forEach((bin, index) => {
 
       var height = bin * scale
 
-     this.ctx.fillRect(index * spacing, this.canvas.height - height, spacing, height)
+      this.ctx.fillRect(index * spacing, this.canvas.height - height, spacing, height)
 
-  //   console.log(this.settings[index])
+      //   console.log(this.settings[index])
      var y = this.canvas.height - scale*this.settings[index].cutoff
-     this.ctx.beginPath()
+      this.ctx.beginPath()
      this.ctx.moveTo(index*spacing, y)
      this.ctx.lineTo((index+1)*spacing, y)
-     this.ctx.stroke()
+      this.ctx.stroke()
 
      var yMax = this.canvas.height - scale*(this.settings[index].scale + this.settings[index].cutoff)
-     this.ctx.beginPath()
+      this.ctx.beginPath()
      this.ctx.moveTo(index*spacing, yMax)
      this.ctx.lineTo((index+1)*spacing, yMax)
-     this.ctx.stroke()
+      this.ctx.stroke()
     })
 
 
