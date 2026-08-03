@@ -19,7 +19,7 @@ class Audio {
     scale = 10,
     isDrawing = false,
     parentEl = document.body
-  }) {
+  } = {}) {
     this.vol = 0
     this.scale = scale
     this.max = max
