@@ -144,7 +144,25 @@ class Audio {
     this.analyser.smoothingTimeConstant = 0 // keep custom smoothing implemented below
     this.freqData = new Float32Array(this.analyser.frequencyBinCount)
     this.linear = new Float32Array(this.analyser.frequencyBinCount)
+    this._binToBand = this._precomputeBarkMapping()
     source.connect(this.analyser)
+  }
+
+  _precomputeBarkMapping () {
+    const nyquist = this.context.sampleRate / 2
+    const binCount = this.freqData.length
+    const binWidth = nyquist / binCount
+    const mapping = new Uint8Array(binCount)
+    let bandIdx = 0
+    for (let i = 0; i < binCount; i++) {
+      const freq = i * binWidth
+      while (bandIdx < Audio.BARK_EDGES.length - 2
+             && freq >= Audio.BARK_EDGES[bandIdx + 1]) {
+        bandIdx++
+      }
+      mapping[i] = bandIdx
+    }
+    return mapping
   }
 
   detectBeat (level) {
@@ -176,21 +194,12 @@ class Audio {
       this.linear[i] = Math.pow(10, this.freqData[i] / 20) * fftSize
     }
 
-    const nyquist = this.context.sampleRate / 2
-    const binWidth = nyquist / binCount
-
     // Reset specific loudness accumulation (reuse array)
     this.specific.fill(0)
 
-    // Accumulate frequency bins into bark bands
-    let barkBandIndex = 0
+    // Accumulate frequency bins into precomputed bark bands
     for (let i = 0; i < binCount; i++) {
-      const freq = i * binWidth
-      // Advance bark band index when frequency exceeds current band edge
-      while (barkBandIndex < Audio.BARK_EDGES.length - 2 && freq >= Audio.BARK_EDGES[barkBandIndex + 1]) {
-        barkBandIndex++
-      }
-      this.specific[barkBandIndex] += this.linear[i]
+      this.specific[this._binToBand[i]] += this.linear[i]
     }
 
     // Apply Meyda's power law for perceptual loudness scaling
