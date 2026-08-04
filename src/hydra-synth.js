@@ -32,7 +32,9 @@ class HydraRenderer {
     canvas,
     precision,
     extendTransforms = {}, // add your own functions on init
-    debug = false // enable non-error console logging
+    debug = false, // enable non-error console logging
+    loadScriptOrigins = [] // allowlist of origins for loadScript (makeGlobal: false).
+                           // Empty = allow all. Example: ['https://cdn.jsdelivr.net']
   } = {}) {
 
     setDebug(debug)
@@ -94,6 +96,7 @@ class HydraRenderer {
 
 
     this.extendTransforms = extendTransforms
+    this.loadScriptOrigins = loadScriptOrigins
 
     // boolean to store when to save screenshot
     this.saveFrame = false
@@ -181,6 +184,35 @@ class HydraRenderer {
 
   _loadScriptViaSandbox(url) {
     var self = this
+
+    // Validate origin against configured allowlist (makeGlobal: false only).
+    // Empty allowlist = allow all (backward compat).
+    if (self.loadScriptOrigins.length > 0) {
+      var allowed = false
+      try {
+        var urlOrigin = new URL(url).origin
+        for (var i = 0; i < self.loadScriptOrigins.length; i++) {
+          if (urlOrigin === self.loadScriptOrigins[i]) {
+            allowed = true
+            break
+          }
+        }
+      } catch (_) {
+        // Invalid URL — let fetch() handle the error
+      }
+      if (!allowed) {
+        console.error(
+          '[hydra-synth] loadScript blocked: origin "' +
+          (typeof urlOrigin === 'string' ? urlOrigin : url) +
+          '" is not in loadScriptOrigins allowlist. ' +
+          'Add it to the constructor options or set loadScriptOrigins to [].'
+        )
+        return Promise.reject(
+          new Error('loadScript origin not allowed: ' + url)
+        )
+      }
+    }
+
     return fetch(url)
       .then(function (res) {
         if (!res.ok) throw new Error('HTTP ' + res.status)
