@@ -3,7 +3,6 @@ import Output from './output.js'
 import loop from 'raf-loop'
 import Source from './hydra-source.js'
 import MouseTools from './lib/mouse.js'
-import Audio from './lib/audio.js'
 import VidRecorder from './lib/video-recorder.js'
 import ArrayUtils from './lib/array-utils.js'
 // import strudel from './lib/strudel.js'
@@ -33,7 +32,6 @@ class HydraRenderer {
     numOutputs = 4,
     makeGlobal = true,
     autoLoop = true,
-    detectAudio = true,
     enableStreamCapture = true,
     canvas,
     precision,
@@ -50,7 +48,6 @@ class HydraRenderer {
     this.width = width
     this.height = height
     this.renderAll = false
-    this.detectAudio = detectAudio
 
     this._initCanvas(canvas)
 
@@ -152,8 +149,6 @@ class HydraRenderer {
         console.error(e)
       }
     }
-
-    if(detectAudio) this._initAudio()
 
     if(autoLoop) loop(this.tick.bind(this)).start()
 
@@ -334,26 +329,6 @@ class HydraRenderer {
       document.body.removeChild(a);
       window.URL.revokeObjectURL(a.href);
     }, 300);
-  }
-
-  _initAudio () {
-    const that = this
-    this.synth.a = new Audio({
-      numBins: 4,
-      parentEl: this.canvas.parentNode
-      // changeListener: ({audio}) => {
-      //   that.a = audio.bins.map((_, index) =>
-      //     (scale = 1, offset = 0) => () => (audio.fft[index] * scale + offset)
-      //   )
-      //
-      //   if (that.makeGlobal) {
-      //     that.a.forEach((a, index) => {
-      //       const aname = `a${index}`
-      //       window[aname] = a
-      //     })
-      //   }
-      // }
-    })
   }
 
   // create main output canvas and add to screen
@@ -551,7 +526,6 @@ class HydraRenderer {
   tick (dt, uniforms) {
     try {
     this.sandbox.tick()
-    if(this.detectAudio === true) this.synth.a.tick()
   //  let updateInterval = 1000/this.synth.fps // ms
     this.sandbox.set('time', this.synth.time += dt * 0.001 * this.synth.speed)
     this.timeSinceLastUpdate += dt
