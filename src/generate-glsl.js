@@ -1,7 +1,5 @@
 import formatArguments from './format-arguments.js'
 
-// Add extra functionality to Array.prototype for generating sequences in time
-import arrayUtils from './lib/array-utils.js'
 
 
 

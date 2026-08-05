@@ -1,7 +1,6 @@
 // handles code evaluation and attaching relevant objects to global and evaluation contexts
 
 import Sandbox from './lib/sandbox.js'
-import ArrayUtils from './lib/array-utils.js'
 
 class EvalSandbox {
 

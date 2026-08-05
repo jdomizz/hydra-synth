@@ -1,4 +1,4 @@
-import arrayUtils from './lib/array-utils.js'
+import { getValue } from './lib/array-utils.js'
 
 // [WIP] how to treat different dimensions (?)
 const DEFAULT_CONVERSIONS = {
@@ -99,8 +99,8 @@ export default function formatArguments(transform, startIndex, synthContext) {
         //  console.log("is Array")
         // filter out values that are not a number
         // const filteredArray = userArgs[index].filter((val) => typeof val === 'number')
-        // typedArg.value = (context, props, batchId) => arrayUtils.getValue(filteredArray)(props)
-        typedArg.value = (context, props, batchId) => arrayUtils.getValue(userArgs[index])(props)
+        // typedArg.value = (context, props, batchId) => getValue(filteredArray)(props)
+        typedArg.value = (context, props, batchId) => getValue(userArgs[index])(props)
         typedArg.isUniform = true
         // }
       }
