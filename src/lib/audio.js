@@ -105,12 +105,13 @@ class Audio {
 
   _isMic(src) {
     return typeof src === 'string'
-      && (['microphone', 'mic'].includes(src) || src.startsWith('microphone:'))
+      && (['microphone', 'mic'].includes(src) || src.startsWith('microphone:') || src.startsWith('mic:'))
   }
 
   async _createMicConstraints(src) {
     let constraints = { video: false, audio: true }
-    const idx = src.startsWith('microphone:') ? parseInt(src.split(':')[1], 10) || 0 : -1
+    const idx = (src.startsWith('microphone:') || src.startsWith('mic:'))
+      ? parseInt(src.split(':')[1], 10) || 0 : -1
     if (idx >= 0) {
       const devices = await navigator.mediaDevices.enumerateDevices()
       const inputs = devices.filter(d => d.kind === 'audioinput')
