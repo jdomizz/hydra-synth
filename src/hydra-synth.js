@@ -2,7 +2,6 @@
 import Output from './output.js'
 import loop from 'raf-loop'
 import Source from './hydra-source.js'
-import MouseTools from './lib/mouse.js'
 import Audio from './lib/audio.js'
 import VidRecorder from './lib/video-recorder.js'
 import ArrayUtils from './lib/array-utils.js'
@@ -12,10 +11,6 @@ import Generator from './generator-factory.js'
 import { setDebug, debugLog } from './lib/log.js'
 import regl from 'regl'
 // const window = global.window
-
-
-
-const Mouse = MouseTools()
 
 // Symbol keys for multi-listener frame callback Sets on the synth object.
 // Not enumerable by string keys, invisible to user sketches.
@@ -66,7 +61,6 @@ class HydraRenderer {
         fps: 0
       },
       speed: 1,
-      mouse: Mouse,
       render: this._render.bind(this),
       setResolution: this.setResolution.bind(this),
       update: (dt) => {},// user defined update function
@@ -577,7 +571,6 @@ class HydraRenderer {
       for (let i = 0; i < this.o.length; i++) {
         this.o[i].tick({
           time: currentTime,
-          mouse: this.synth.mouse,
           bpm: this.synth.bpm,
           resolution: [this.canvas.width, this.canvas.height]
         })
