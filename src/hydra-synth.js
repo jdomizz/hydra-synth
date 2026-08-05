@@ -16,6 +16,12 @@ import regl from 'regl'
 
 
 const Mouse = MouseTools()
+
+// Symbol keys for multi-listener frame callback Sets on the synth object.
+// Not enumerable by string keys, invisible to user sketches.
+const _beforeCallbacks = Symbol('hydra:beforeCallbacks')
+const _afterCallbacks  = Symbol('hydra:afterCallbacks')
+
 // to do: add ability to pass in certain uniforms and transforms
 class HydraRenderer {
 
@@ -66,7 +72,31 @@ class HydraRenderer {
       update: (dt) => {},// user defined update function
       afterUpdate: (dt) => {},// user defined function run after update
       hush: this.hush.bind(this),
-      tick: this.tick.bind(this)
+      tick: this.tick.bind(this),
+
+      // Multi-listener frame callbacks — composable alternative to
+      // the single-slot synth.update / synth.afterUpdate.  Used by
+      // external integrators (hydra-element, editors) so multiple
+      // packages can register frame hooks without overwriting each other.
+      // Stored with Symbol keys (invisible to user code).
+      [_beforeCallbacks]: new Set(),
+      [_afterCallbacks]: new Set(),
+
+      onBeforeUpdate: function (fn) {
+        this[_beforeCallbacks].add(fn)
+      },
+
+      offBeforeUpdate: function (fn) {
+        this[_beforeCallbacks].delete(fn)
+      },
+
+      onAfterUpdate: function (fn) {
+        this[_afterCallbacks].add(fn)
+      },
+
+      offAfterUpdate: function (fn) {
+        this[_afterCallbacks].delete(fn)
+      }
     }
 
     if (makeGlobal) window.loadScript = this.loadScript
@@ -133,6 +163,46 @@ class HydraRenderer {
 
   eval(code) {
     this.sandbox.eval(code)
+  }
+
+  /**
+   * Async eval: wraps user code in (async function() { ... })() so
+   * sketches can use `await loadScript(...)`.  Returns a Promise;
+   * syntax errors throw synchronously, runtime errors reject.
+   *
+   * For integrators that need async-aware eval (e.g. hydra-element
+   * with makeGlobal: false, where loadScript() loads extensions
+   * through the sandbox and user code awaits them).
+   */
+  evalAsync(code) {
+    return this.sandbox.evalAsync(code)
+  }
+
+  /**
+   * Inject a value into the eval scope so user sketches can reference it
+   * as a bare identifier.
+   *
+   * External integrators (e.g. hydra-element) use this to add scope
+   * entries that hydra-synth doesn't know about: element references (el,
+   * hydra), user memory (mem, env), script loaders (loadScript), scope
+   * providers from ecosystem packages (a, msg, lfo, glsl), etc.
+   *
+   * @param {string} name  Identifier visible in user code
+   * @param {*}      value Value to bind (reference, not string expression)
+   */
+  addToEvalScope(name, value) {
+    this.sandbox.addToScope(name, value)
+  }
+
+  /**
+   * Remove a value from the eval scope.  User sketches will no longer
+   * see the identifier as a bare variable.  Safe to call with a name
+   * that was never added (no-op).
+   *
+   * @param {string} name Identifier to remove
+   */
+  removeFromEvalScope(name) {
+    this.sandbox.removeFromScope(name)
   }
 
   getScreenImage(callback) {
@@ -488,8 +558,15 @@ class HydraRenderer {
     if(!this.synth.fps || this.timeSinceLastUpdate >= 1000/this.synth.fps) {
     //  console.log(1000/this.timeSinceLastUpdate)
       this.synth.stats.fps = Math.ceil(1000/this.timeSinceLastUpdate)
+
+      // Multi-listener pre-frame callbacks — run before synth.update
+      // so scope-injected values are available to the sketch.
+      this.synth[_beforeCallbacks].forEach(function (fn) {
+        try { fn(this.timeSinceLastUpdate) } catch (e) { console.error('[hydra-synth] beforeUpdate callback error:', e) }
+      }.bind(this))
+
       if(this.synth.update) {
-        try { this.synth.update(this.timeSinceLastUpdate) } catch (e) { console.log(e) }
+        try { this.synth.update(this.timeSinceLastUpdate) } catch (e) { console.error('[hydra-synth] update error:', e) }
       }
     //  console.log(this.synth.speed, this.synth.time)
       for (let i = 0; i < this.s.length; i++) {
@@ -521,8 +598,14 @@ class HydraRenderer {
         })
       }
       if(this.synth.afterUpdate) {
-        try { this.synth.afterUpdate(this.timeSinceLastUpdate) } catch (e) { console.log(e) }
+        try { this.synth.afterUpdate(this.timeSinceLastUpdate) } catch (e) { console.error('[hydra-synth] afterUpdate error:', e) }
       }
+
+      // Multi-listener post-frame callbacks — run after render.
+      this.synth[_afterCallbacks].forEach(function (fn) {
+        try { fn(this.timeSinceLastUpdate) } catch (e) { console.error('[hydra-synth] afterUpdate callback error:', e) }
+      }.bind(this))
+
       this.timeSinceLastUpdate = 0
     }
     if(this.saveFrame === true) {
@@ -530,7 +613,7 @@ class HydraRenderer {
       this.saveFrame = false
     }
   } catch(e) {
-    console.warn('Error during tick():', e)
+    console.error('[hydra-synth] tick error:', e)
   //  this.regl.poll()
   }
 }

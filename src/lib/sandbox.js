@@ -7,7 +7,7 @@
 //   set:  auto-sync speed/bpm/update/fps + n0..nN params to parent
 //   has:  always true (typos don't throw ReferenceError)
 //
-// addToContext(name, value) receives the actual VALUE (reference).
+// addToScope(name, value) receives the actual VALUE (reference).
 
 export default function (parent, opts) {
   var makeGlobal = !!(opts && opts.makeGlobal)
@@ -58,12 +58,17 @@ export default function (parent, opts) {
     }
   })
 
-  var addToContext = function (name, value) {
+  var addToScope = function (name, value) {
     scopeObj[name] = value
   }
 
+  var removeFromScope = function (name) {
+    delete scopeObj[name]
+  }
+
   return {
-    addToContext: addToContext,
+    addToScope: addToScope,
+    removeFromScope: removeFromScope,
     eval: function (code) {
       var fn = new Function('__scope',
         'with (__scope) {\n' +
@@ -71,6 +76,25 @@ export default function (parent, opts) {
         '}'
       )
       fn(scopeProxy)
+    },
+    /**
+     * Async eval: wraps code in `(async function() { ... })()` so user
+     * sketches can use `await loadScript(...)`.  Always returns a Promise.
+     *
+     * Syntax errors are caught and returned as a rejected Promise
+     * (unlike eval() which throws them synchronously).
+     * Runtime errors reject the Promise naturally.
+     */
+    evalAsync: function (code) {
+      try {
+        var fn = new Function('__scope',
+          'return (async function() { with(__scope) {\n' +
+          code + '\n} })()'
+        )
+        return fn(scopeProxy)
+      } catch (err) {
+        return Promise.reject(err)
+      }
     }
   }
 }
