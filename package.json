@@ -18,7 +18,8 @@
   "scripts": {
     "dev-ssl": "budo ./dev/index.js --ssl --open --live --port 8000 --",
     "dev": "budo ./dev/index.js --open --live --port 8000 -- -p esmify",
-    "build": "browserify ./src/index.js -p esmify --standalone Hydra > dist/hydra-synth.js"
+    "build": "browserify ./src/index.js -p esmify --standalone Hydra > dist/hydra-synth.js",
+    "test": "vitest run"
   },
   "repository": {
     "type": "git",
@@ -42,8 +43,11 @@
     "regl": "^1.3.9"
   },
   "devDependencies": {
+    "@vitest/browser-playwright": "^4.1.10",
     "browserify": "^17.0.0",
     "budo": "^11.8.4",
-    "esmify": "^2.1.1"
+    "esmify": "^2.1.1",
+    "playwright": "^1.62.1",
+    "vitest": "^4.1.10"
   }
 }
