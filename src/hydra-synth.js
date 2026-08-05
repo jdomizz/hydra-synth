@@ -154,6 +154,15 @@ class HydraRenderer {
   }
 
   loadScript(url = "") {
+    // With makeGlobal: false, scripts loaded via <script> tag can't see
+    // generators because they're not on window.  Fetch + eval through the
+    // sandbox so the script runs inside the eval scope.
+    if (!this.sandbox.makeGlobal) {
+      return this._loadScriptViaSandbox(url)
+    }
+
+    // Legacy path: makeGlobal: true, generators are on window —
+    // <script> tag injection works as always.
    const p = new Promise((res, rej) => {
      var script = document.createElement("script");
      script.onload = function () {
@@ -168,7 +177,51 @@ class HydraRenderer {
      document.head.appendChild(script);
    });
    return p;
- }
+  }
+
+  _loadScriptViaSandbox(url) {
+    var self = this
+    return fetch(url)
+      .then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status)
+        return res.text()
+      })
+      .then(function (source) {
+        // Community extensions (hydra-arithmetics, hyper-hydra, antlia, ...)
+        // use a getHydra() prologue to obtain the hydra instance.
+        // Bridge window._hydra temporarily so the prologue resolves.
+        var hasPrologue = /getHydra/.test(source)
+        var prevHydra, prevScope, prevSynth
+
+        if (hasPrologue) {
+          prevHydra = window._hydra
+          prevScope = window._hydraScope
+          prevSynth = window._hydraSynth
+          window._hydra = self
+          window._hydraScope = {}
+          window._hydraSynth = self.synth
+        }
+
+        try {
+          // Eval through the sandbox so generators (osc, noise, ...)
+          // are visible to the script code — same scope as user sketches.
+          self.sandbox.eval(source)
+        } finally {
+          if (hasPrologue) {
+            if (prevHydra !== undefined) window._hydra = prevHydra
+            else delete window._hydra
+            if (prevScope !== undefined) window._hydraScope = prevScope
+            else delete window._hydraScope
+            if (prevSynth !== undefined) window._hydraSynth = prevSynth
+            else delete window._hydraSynth
+          }
+        }
+      })
+      .catch(function (err) {
+        console.log('error loading script ' + url, 'log-error')
+        console.error(err)
+      })
+  }
 
   setResolution(width, height) {
   //  console.log(width, height)
