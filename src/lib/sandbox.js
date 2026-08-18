@@ -21,10 +21,10 @@ export default (parent) => {
   }
 
   function createSandbox (initial) {
-    globalThis.eval(initial)
+    if (initial) globalThis.eval(initial)
     // optional params
     var localEval = function (code)  {
-      globalThis.eval(code)
+      return globalThis.eval(code)
     }
 
     // API/data for end-user
