@@ -1,5 +1,15 @@
 # Changelog
 
+## [Unreleased]
+### Changed
+- build and dev toolchain migrated from browserify + budo + esmify to Vite
+- bundled version keeps its original filename `dist/hydra-synth.js` (UMD, global `Hydra`, unpkg/jsDelivr unchanged) alongside a new native ESM build at `dist/hydra-synth.esm.js`
+- `main` now points to the UMD bundle instead of raw ESM source, so legacy bundlers and CDN fallbacks receive a working file
+
+### Fixed
+- `Uncaught ReferenceError: global is not defined` when using hydra-synth in Vite projects — the `define` workaround in `vite.config.js` is no longer needed
+- functions such as `src()` not resolving when evaluated under native ESM (eval sandbox now binds globals via `globalThis`)
+
 ## [1.4] - 2025-09-24
 ### Fixed
 - hard crashing when inputting invalid texture, fixed by @ojack and @ffd8

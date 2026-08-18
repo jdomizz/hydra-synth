@@ -91,7 +91,7 @@ where dt is the time elapsed in milliseconds since the last update
 ```javascript
 npm run dev
 ```
-Sets up an example using hydra-synth that is automatically updated when source files are updated. It is possible to write test code by editing /example/index.js or by writing hydra code into the developer console.
+Sets up an example using hydra-synth that is automatically updated when source files are updated. It is possible to write test code by editing /dev/index.js or by writing hydra code into the developer console.
 
 #### Non-global mode
 If makeGlobal is set to false, buffers and functions can be accessed via the synth property of the hydra instance.
@@ -130,17 +130,6 @@ shape(4).diff(osc(2, 0.1, 1.2)).out()
 [hydra-ts](https://github.com/folz/hydra-ts) is a fork of hydra-synth in Typescript maintained by @folz. 
 
 ### Known issues / troubleshooting
-
-#### Vite
-When using hydra with Vite, you might see the error `Uncaught ReferenceError: global is not defined`. This is an issue in `hydra-synth` dependency, which further depends on node's `global`. 
-
-- To fully mitigate the issue: add a polyfill for `global`. (See [ref](https://github.com/vitejs/vite/discussions/5912#discussioncomment-1724947))
-- To workaround: add the following snippet to `vite.config.json`. (See [ref](https://github.com/vitejs/vite/discussions/5912#discussioncomment-2908994))
-``` js
-define: {
-  global: {},
-},
-```
 
 #### Autoplay on iOS
 
